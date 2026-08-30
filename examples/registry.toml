@@ -1,0 +1,14 @@
+# Device registry for kvm-computer-plane.
+# Passwords are NOT stored here. Set KVM_PLANE_PASSWORD or
+# KVM_PLANE_PASSWORD_FILE (chmod 600).
+
+[[targets]]
+id = "comet-lab"
+host = "192.0.2.10"
+label = "GLKVM Comet (current LAN address; was 192.0.2.11)"
+backend = "glkvm"
+os_hint = "mac"
+user = "admin"
+aliases = ["comet-lab", "192.0.2.11", "192.0.2.10"]
+keymap = "en-us"
+snapshot_dir = "/tmp/kvm-plane/comet-lab"

@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from .computer import Screenshot
+from .errors import KvmPlaneError
+from .jpeg import stub_jpeg
+
+
+class FakeComputer:
+    def __init__(self, snapshot_dir: Path, width: int = 1280, height: int = 800) -> None:
+        self.snapshot_dir = snapshot_dir
+        self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+        self.width = width
+        self.height = height
+        self.events: list[tuple] = []
+        self._held: list[str] = []
+        self.mouse_output = "usb"
+        self.mouse_absolute = True
+
+    def status(self) -> dict:
+        return {
+            "target_id": "fake",
+            "host": "127.0.0.1",
+            "os_hint": "mac",
+            "hdmi_signal": True,
+            "streamer_offline": False,
+            "video_online": True,
+            "resolution": {"width": self.width, "height": self.height},
+            "hid_connected": True,
+            "keyboard_online": True,
+            "mouse_online": True,
+            "mouse_absolute": self.mouse_absolute,
+            "mouse_output": self.mouse_output,
+            "keyboard_leds": {"caps": False, "num": False, "scroll": False},
+            "held_keys": list(self._held),
+            "atx_enabled": False,
+            "atx_power": "off",
+            "msd_connected": False,
+        }
+
+    def screenshot(self, *, preview: bool = True) -> Screenshot:
+        data = stub_jpeg(self.width, self.height)
+        path = self.snapshot_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{len(self.events)}.jpg"
+        path.write_bytes(data)
+        self.events.append(("screenshot", preview, str(path)))
+        return Screenshot(path=str(path), width=self.width, height=self.height, bytes_len=len(data))
+
+    def click(self, x: int, y: int, button: str = "left") -> None:
+        self.events.append(("click", x, y, button))
+
+    def double_click(self, x: int, y: int) -> None:
+        self.click(x, y)
+        self.click(x, y)
+        self.events.append(("double_click", x, y))
+
+    def move(self, x: int, y: int) -> None:
+        self.events.append(("move", x, y))
+
+    def scroll(self, x: int, y: int, scroll_x: int = 0, scroll_y: int = 0) -> None:
+        self.events.append(("scroll", x, y, scroll_x, scroll_y))
+
+    def type_text(self, text: str) -> None:
+        self.events.append(("type", text))
+
+    def keypress(self, keys: list[str]) -> None:
+        self.events.append(("keypress", tuple(keys)))
+
+    def key_hold(self, keys: list[str], hold_ms: int | None = None) -> None:
+        self._held = list(keys)
+        self.events.append(("key_hold", tuple(keys), hold_ms))
+        if hold_ms is not None:
+            self.key_release(keys)
+
+    def key_release(self, keys: list[str] | None = None) -> None:
+        self.events.append(("key_release", tuple(keys) if keys else None))
+        self._held = []
+
+    def hid_mode(self, mouse_output: str) -> dict:
+        self.mouse_output = mouse_output
+        self.mouse_absolute = mouse_output != "usb_rel"
+        self.events.append(("hid_mode", mouse_output))
+        return self.status()
+
+    def atx(self, action: str) -> dict:
+        raise KvmPlaneError("ATX reports enabled=false on fake backend")
+
+    def close(self) -> None:
+        self.key_release()
