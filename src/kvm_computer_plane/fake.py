@@ -42,7 +42,7 @@ class FakeComputer:
 
     def screenshot(self, *, preview: bool = False) -> Screenshot:
         data = stub_jpeg(self.width, self.height)
-        path = self.snapshot_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{len(self.events)}.jpg"
+        path = self.snapshot_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{len(self.events):06d}.jpg"
         path.write_bytes(data)
         self.events.append(("screenshot", preview, str(path)))
         return Screenshot(path=str(path), width=self.width, height=self.height, bytes_len=len(data))

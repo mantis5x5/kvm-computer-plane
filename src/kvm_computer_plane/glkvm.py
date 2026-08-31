@@ -25,6 +25,7 @@ class GlkvmComputer:
         self._ws: WebSocketClient | None = None
         self._drain_stop: threading.Event | None = None
         self._last_size: tuple[int, int] | None = None
+        self._shot_seq = 0
         self.target.snapshot_dir.mkdir(parents=True, exist_ok=True)
 
     def status(self) -> dict[str, Any]:
@@ -67,8 +68,11 @@ class GlkvmComputer:
             raise SnapshotFormatError("snapshot was not a JPEG")
         width, height = dims
         self._last_size = dims
+        # Zero-padded sequence keeps same-second captures distinct and
+        # lexically ordered (consecutive actions land under 1s apart).
+        self._shot_seq += 1
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        path = self.target.snapshot_dir / f"{stamp}.jpg"
+        path = self.target.snapshot_dir / f"{stamp}-{self._shot_seq:06d}.jpg"
         path.write_bytes(data)
         return Screenshot(path=str(path), width=width, height=height, bytes_len=len(data))
 
