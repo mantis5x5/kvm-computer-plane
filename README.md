@@ -2,7 +2,7 @@
 
 CUA-shaped control plane for a GL.iNet GLKVM. Agents see `computer_screenshot` / `computer_click` / `computer_type` / `computer_key_hold` instead of a raw KVM CLI.
 
-v1 target: the Comet currently at **192.0.2.10** (was 192.0.2.11) attached to a locked Mac. First job is Recovery → erase → reinstall. Stop at Setup Assistant.
+Built against a GL.iNet Comet attached to a locked Mac; the first job was Recovery → erase → reinstall, stopping at Setup Assistant. Used as the driver library by [kvm-automation](https://github.com/), which owns the agent-facing product.
 
 ## Password
 
@@ -18,7 +18,7 @@ chmod 600 "$KVM_PLANE_PASSWORD_FILE"
 ## CLI
 
 ```bash
-cd /home/user/Projects/kvm-computer-plane
+cd kvm-computer-plane
 PYTHONPATH=src python3 -m kvm_computer_plane status
 PYTHONPATH=src python3 -m kvm_computer_plane screenshot
 ```

@@ -5,10 +5,10 @@
 [[targets]]
 id = "comet-lab"
 host = "192.0.2.10"
-label = "GLKVM Comet (current LAN address; was 192.0.2.11)"
+label = "GLKVM Comet"
 backend = "glkvm"
 os_hint = "mac"
 user = "admin"
-aliases = ["comet-lab", "192.0.2.11", "192.0.2.10"]
+aliases = ["192.0.2.11"]
 keymap = "en-us"
 snapshot_dir = "/tmp/kvm-plane/comet-lab"
