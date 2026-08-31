@@ -105,5 +105,11 @@ class FakeComputer:
     def atx(self, action: str) -> dict:
         raise AtxDisabledError("ATX reports enabled=false on fake backend")
 
-    def close(self) -> None:
-        self.key_release()
+    def force_release_all(self) -> None:
+        self.events.append(("force_release_all",))
+        self._held = []
+
+    def close(self, release_keys: bool = True) -> None:
+        self.events.append(("close", release_keys))
+        if release_keys:
+            self.key_release()

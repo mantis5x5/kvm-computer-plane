@@ -211,8 +211,21 @@ class GlkvmComputer:
             return self.client.post_json("/api/atx/power", params={"action": action})
         return self.client.post_json("/api/atx/click", params={"button": action})
 
-    def close(self) -> None:
-        self.key_release()
+    def force_release_all(self) -> None:
+        """Release everything, even holds from another process: with no
+        in-memory hold list, reset the HID gadget instead."""
+        if self._held:
+            self.key_release()
+        else:
+            self.client.post_json("/api/hid/reset")
+
+    def close(self, release_keys: bool = True) -> None:
+        if release_keys:
+            self.key_release()
+        else:
+            # Deliberately leave keys held on the device (CLI hold-across-
+            # reboot); just disarm the in-process watchdog.
+            self._cancel_watchdog()
         if self._drain_stop is not None:
             self._drain_stop.set()
             self._drain_stop = None
