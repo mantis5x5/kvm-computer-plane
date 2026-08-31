@@ -10,7 +10,7 @@ from .computer import Screenshot
 from .errors import KvmPlaneError
 from .session import PlaneSession
 
-PROTOCOL = "2024-11-05"
+PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 INSTRUCTIONS = (
     "This is out-of-band IP-KVM computer use (HDMI pixels + USB HID), not "
     "Playwright. Screenshot, then one action, then screenshot. Screenshots are "
@@ -198,10 +198,12 @@ class McpServer:
         if method is None:
             return None
         if method == "initialize":
+            requested = (message.get("params") or {}).get("protocolVersion")
+            version = requested if requested in PROTOCOLS else PROTOCOLS[0]
             return _ok(
                 msg_id,
                 {
-                    "protocolVersion": PROTOCOL,
+                    "protocolVersion": version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "kvm-computer-plane", "version": "0.1.0"},
                     "instructions": INSTRUCTIONS,
@@ -219,7 +221,7 @@ class McpServer:
             args = params.get("arguments") or {}
             handler = self.handlers.get(name)
             if handler is None:
-                return _err(msg_id, -32601, f"unknown tool: {name}")
+                return _err(msg_id, -32602, f"unknown tool: {name}")
             try:
                 result = handler(**args)
                 return _ok(msg_id, {"content": [{"type": "text", "text": _render(result)}]})
@@ -243,14 +245,15 @@ def main() -> None:
     server = McpServer(session)
     stdin = sys.stdin.buffer
     stdout = sys.stdout.buffer
+    framing = ["line"]
     try:
         while True:
-            msg = _read(stdin)
+            msg = _read(stdin, framing)
             if msg is None:
                 break
             reply = server.handle(msg)
             if reply is not None:
-                _write(stdout, reply)
+                _write(stdout, reply, framing[0])
     finally:
         session.computer.close()
 
@@ -276,16 +279,27 @@ def _err(msg_id: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
 
 
-def _read(stdin) -> dict[str, Any] | None:
+def _read(stdin, framing: list[str]) -> dict[str, Any] | None:
+    """Read one JSON-RPC message; auto-detect newline (MCP spec) vs
+    Content-Length (LSP) framing and remember it for replies."""
+    line = stdin.readline()
+    while line in {b"\r\n", b"\n"}:
+        line = stdin.readline()
+    if not line:
+        return None
+    if line.lstrip().startswith(b"{"):
+        framing[0] = "line"
+        return json.loads(line.decode("utf-8"))
+    framing[0] = "headers"
     headers: dict[str, str] = {}
     while True:
-        line = stdin.readline()
-        if not line:
-            return None
         if line in {b"\r\n", b"\n"}:
             break
         key, value = line.decode("ascii", errors="replace").split(":", 1)
         headers[key.strip().lower()] = value.strip()
+        line = stdin.readline()
+        if not line:
+            return None
     length = int(headers.get("content-length", "0"))
     if length <= 0:
         return None
@@ -293,7 +307,10 @@ def _read(stdin) -> dict[str, Any] | None:
     return json.loads(payload.decode("utf-8"))
 
 
-def _write(stdout, message: dict[str, Any]) -> None:
+def _write(stdout, message: dict[str, Any], framing: str = "line") -> None:
     data = json.dumps(message).encode("utf-8")
-    stdout.write(f"Content-Length: {len(data)}\r\n\r\n".encode("ascii") + data)
+    if framing == "headers":
+        stdout.write(f"Content-Length: {len(data)}\r\n\r\n".encode("ascii") + data)
+    else:
+        stdout.write(data + b"\n")
     stdout.flush()

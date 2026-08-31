@@ -1,9 +1,10 @@
 """CUA-shaped computer-use plane for GL.iNet GLKVM."""
 
 from .audit import AuditLog
-from .client import CometClient
+from .client import CometClient, build_ssl_context
 from .computer import Computer, Screenshot
 from .errors import (
+    AtxDisabledError,
     AuthError,
     KvmPlaneError,
     ReadOnlyError,
@@ -20,9 +21,11 @@ from .session import PlaneSession
 __version__ = "0.1.0"
 
 __all__ = [
+    "AtxDisabledError",
     "AuditLog",
     "AuthError",
     "CometClient",
+    "build_ssl_context",
     "Computer",
     "FakeComputer",
     "GlkvmComputer",

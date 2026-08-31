@@ -89,6 +89,7 @@ def connect_wss(
     headers: Mapping[str, str],
     *,
     insecure: bool = True,
+    ssl_context: ssl.SSLContext | None = None,
     timeout: float = 10.0,
 ) -> WebSocketClient:
     key = base64.b64encode(os.urandom(16)).decode("ascii")
@@ -105,7 +106,9 @@ def connect_wss(
     ).encode("ascii")
 
     raw = socket.create_connection((host, 443), timeout=timeout)
-    ctx = ssl._create_unverified_context() if insecure else ssl.create_default_context()
+    ctx = ssl_context or (
+        ssl._create_unverified_context() if insecure else ssl.create_default_context()
+    )
     sock = ctx.wrap_socket(raw, server_hostname=host)
     sock.sendall(request)
     buf = b""

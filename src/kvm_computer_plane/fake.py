@@ -59,9 +59,23 @@ class FakeComputer:
         self.events.append(("move", x, y))
 
     def move_norm(self, x: float, y: float) -> None:
-        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
-            raise KvmPlaneError("move_norm coordinates must be within 0.0-1.0")
+        self._check_norm(x, y)
         self.events.append(("move_norm", x, y))
+
+    def click_norm(self, x: float, y: float, button: str = "left", clicks: int = 1) -> None:
+        self._check_norm(x, y)
+        self.events.append(("click_norm", x, y, button, clicks))
+
+    def scroll_norm(self, x: float, y: float, scroll_x: int = 0, scroll_y: int = 0) -> None:
+        self._check_norm(x, y)
+        self.events.append(("scroll_norm", x, y, scroll_x, scroll_y))
+
+    def screen_size(self, refresh: bool = False) -> tuple[int, int]:
+        return self.width, self.height
+
+    def _check_norm(self, x: float, y: float) -> None:
+        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            raise KvmPlaneError("normalized coordinates must be within 0.0-1.0")
 
     def scroll(self, x: int, y: int, scroll_x: int = 0, scroll_y: int = 0) -> None:
         self.events.append(("scroll", x, y, scroll_x, scroll_y))

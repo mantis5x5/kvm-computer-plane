@@ -20,6 +20,7 @@ class CometClient:
         password: str,
         *,
         insecure: bool = True,
+        ca_cert: str | None = None,
         timeout: float = 15.0,
     ) -> None:
         self.base_url = normalize_host(host)
@@ -27,12 +28,8 @@ class CometClient:
         self.user = user
         self.password = password
         self.timeout = timeout
-        self.context = (
-            ssl._create_unverified_context()
-            if insecure and self.base_url.startswith("https://")
-            else None
-        )
-        self.insecure = insecure
+        self.context = build_ssl_context(self.base_url, insecure=insecure, ca_cert=ca_cert)
+        self.insecure = insecure and ca_cert is None
 
     def get_json(self, path: str, params: dict[str, Any] | None = None) -> Any:
         return parse_json(self.request("GET", path, params=params))
@@ -43,6 +40,7 @@ class CometClient:
         params: dict[str, Any] | None = None,
         body: bytes | str | None = None,
         content_type: str | None = None,
+        timeout: float | None = None,
     ) -> Any:
         return parse_json(
             self.request(
@@ -51,6 +49,7 @@ class CometClient:
                 params=params,
                 body=body,
                 content_type=content_type,
+                timeout=timeout,
             )
         )
 
@@ -62,6 +61,7 @@ class CometClient:
         params: dict[str, Any] | None = None,
         body: bytes | str | None = None,
         content_type: str | None = None,
+        timeout: float | None = None,
     ) -> bytes:
         url = self.url(path, params)
         encoded: bytes | None = body.encode() if isinstance(body, str) else body
@@ -74,7 +74,9 @@ class CometClient:
             headers["Content-Type"] = content_type
         req = urllib.request.Request(url, data=encoded, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=self.context) as resp:
+            with urllib.request.urlopen(
+                req, timeout=timeout or self.timeout, context=self.context
+            ) as resp:
                 return resp.read()
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode(errors="replace")
@@ -93,6 +95,18 @@ class CometClient:
         if params:
             query = "?" + urllib.parse.urlencode(clean_params(params), doseq=True)
         return f"{self.base_url}{clean}{query}"
+
+
+def build_ssl_context(
+    base_url: str, *, insecure: bool, ca_cert: str | None
+) -> ssl.SSLContext | None:
+    if not base_url.startswith("https://"):
+        return None
+    if ca_cert:
+        return ssl.create_default_context(cafile=ca_cert)
+    if insecure:
+        return ssl._create_unverified_context()
+    return ssl.create_default_context()
 
 
 def normalize_host(host: str) -> str:

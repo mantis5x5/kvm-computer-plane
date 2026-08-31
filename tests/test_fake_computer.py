@@ -64,6 +64,16 @@ def test_move_norm_rejects_out_of_range(tmp_path: Path) -> None:
         assert "0.0-1.0" in str(exc)
 
 
+def test_click_and_scroll_norm(tmp_path: Path) -> None:
+    session = _session(tmp_path)
+    fake = session.computer
+    fake.click_norm(0.5, 0.5, "left", 2)
+    fake.scroll_norm(0.5, 0.5, 0, -3)
+    assert ("click_norm", 0.5, 0.5, "left", 2) in fake.events
+    assert ("scroll_norm", 0.5, 0.5, 0, -3) in fake.events
+    assert fake.screen_size() == (1280, 800)
+
+
 def test_screenshot_defaults_full_res(tmp_path: Path) -> None:
     session = _session(tmp_path)
     session.screenshot()

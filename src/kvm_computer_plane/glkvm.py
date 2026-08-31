@@ -7,7 +7,7 @@ from typing import Any
 
 from .client import CometClient
 from .computer import Screenshot
-from .errors import KvmPlaneError, SnapshotFormatError, UnavailableError
+from .errors import AtxDisabledError, KvmPlaneError, SnapshotFormatError, UnavailableError
 from .jpeg import jpeg_dimensions
 from .mapping import map_pixel_to_abs
 from .registry import Target
@@ -83,9 +83,8 @@ class GlkvmComputer:
         self.click(x, y, "left")
 
     def move(self, x: int, y: int) -> None:
-        status = self.status()
-        width, height = self._screen_size(status)
-        if status.get("mouse_absolute") is False:
+        mouse = self._hid_state().get("mouse") or {}
+        if mouse.get("absolute") is False:
             # Home then relative-move. Recovery boot pickers often need usb_rel.
             self.client.post_json(
                 "/api/hid/events/send_mouse_relative",
@@ -96,6 +95,7 @@ class GlkvmComputer:
                 params={"delta_x": x, "delta_y": y},
             )
             return
+        width, height = self.screen_size()
         abs_x, abs_y = map_pixel_to_abs(x, y, width, height)
         self.client.post_json(
             "/api/hid/events/send_mouse_move",
@@ -103,10 +103,22 @@ class GlkvmComputer:
         )
 
     def move_norm(self, x: float, y: float) -> None:
-        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
-            raise KvmPlaneError("move_norm coordinates must be within 0.0-1.0")
-        width, height = self._screen_size(self.status())
-        self.move(round(x * (width - 1)), round(y * (height - 1)))
+        self.move(*self._norm_to_pixel(x, y))
+
+    def click_norm(self, x: float, y: float, button: str = "left", clicks: int = 1) -> None:
+        self.move_norm(x, y)
+        for i in range(max(1, clicks)):
+            if i:
+                time.sleep(0.08)
+            self._mouse_button(button, True)
+            self._mouse_button(button, False)
+
+    def scroll_norm(self, x: float, y: float, scroll_x: int = 0, scroll_y: int = 0) -> None:
+        self.move_norm(x, y)
+        self.client.post_json(
+            "/api/hid/events/send_mouse_wheel",
+            params={"delta_x": scroll_x, "delta_y": scroll_y},
+        )
 
     def scroll(self, x: int, y: int, scroll_x: int = 0, scroll_y: int = 0) -> None:
         self.move(x, y)
@@ -116,11 +128,14 @@ class GlkvmComputer:
         )
 
     def type_text(self, text: str) -> None:
+        # kvmd types at ~30ms/char inside this blocking POST; scale the HTTP
+        # timeout so long pastes are not cut off mid-typing.
         self.client.post_json(
             "/api/hid/print",
             params={"keymap": self.target.keymap, "slow": True, "delay": 0.03},
             body=text,
             content_type="text/plain",
+            timeout=max(self.client.timeout, 0.05 * len(text) + 10.0),
         )
 
     def keypress(self, keys: list[str]) -> None:
@@ -182,7 +197,7 @@ class GlkvmComputer:
     def atx(self, action: str) -> dict[str, Any]:
         state = self.client.get_json("/api/atx")
         if not state.get("enabled"):
-            raise KvmPlaneError(
+            raise AtxDisabledError(
                 "ATX reports enabled=false on this GLKVM; there is no wired power "
                 "button. Apple Silicon recovery cannot be entered from HID alone."
             )
@@ -246,6 +261,7 @@ class GlkvmComputer:
                     "X-KVMD-Passwd": self.client.password,
                 },
                 insecure=self.client.insecure,
+                ssl_context=self.client.context,
             )
             self._drain_stop = threading.Event()
             thread = threading.Thread(target=self._drain_ws, name="glkvm-ws-drain", daemon=True)
@@ -278,15 +294,34 @@ class GlkvmComputer:
         self.client.post_json("/api/streamer/set_params", params={"video_format": 1})
         time.sleep(0.8)
 
-    def _screen_size(self, status: dict[str, Any]) -> tuple[int, int]:
-        if self._last_size:
+    def screen_size(self, refresh: bool = False) -> tuple[int, int]:
+        """Screen size from the last screenshot, else the streamer resolution,
+        else a fresh screenshot. The single cache for all coordinate math."""
+        if self._last_size and not refresh:
             return self._last_size
-        res = status.get("resolution") or {}
-        width, height = res.get("width"), res.get("height")
+        streamer = self.client.get_json("/api/streamer")
+        block = streamer.get("streamer") if isinstance(streamer, dict) else None
+        source = (block or {}).get("source") if isinstance(block, dict) else {}
+        if not source and isinstance(streamer, dict):
+            source = streamer.get("source") or {}
+        res = source.get("resolution") if isinstance(source, dict) else None
+        width = (res or {}).get("width")
+        height = (res or {}).get("height")
         if width and height:
-            return int(width), int(height)
+            self._last_size = (int(width), int(height))
+            return self._last_size
         shot = self.screenshot()
         return shot.width, shot.height
+
+    def _hid_state(self) -> dict[str, Any]:
+        state = self.client.get_json("/api/hid")
+        return state if isinstance(state, dict) else {}
+
+    def _norm_to_pixel(self, x: float, y: float) -> tuple[int, int]:
+        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            raise KvmPlaneError("normalized coordinates must be within 0.0-1.0")
+        width, height = self.screen_size()
+        return round(x * (width - 1)), round(y * (height - 1))
 
     def _mouse_button(self, button: str, state: bool) -> None:
         self.client.post_json(

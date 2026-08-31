@@ -16,3 +16,7 @@ class SnapshotFormatError(KvmPlaneError):
 
 class ReadOnlyError(KvmPlaneError):
     pass
+
+
+class AtxDisabledError(KvmPlaneError):
+    """ATX power control is not wired on this device."""
