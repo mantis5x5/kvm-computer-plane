@@ -2,7 +2,7 @@
 
 CUA-shaped control plane for a GL.iNet GLKVM. Agents see `computer_screenshot` / `computer_click` / `computer_type` / `computer_key_hold` instead of a raw KVM CLI.
 
-Built against a GL.iNet Comet attached to a locked Mac; the first job was Recovery → erase → reinstall, stopping at Setup Assistant. Used as the driver library by [kvm-automation](https://github.com/), which owns the agent-facing product.
+Built against a GL.iNet Comet attached to a locked Mac; the first job was Recovery → erase → reinstall, stopping at Setup Assistant. Used as the driver library by [kvm-automation](https://github.com/mantis5x5/kvm-automation), which owns the agent-facing product.
 
 ## Password
 
