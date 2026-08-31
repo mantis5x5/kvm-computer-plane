@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from .computer import Screenshot
-from .errors import KvmPlaneError
+from .errors import AtxDisabledError, KvmPlaneError
 from .jpeg import stub_jpeg
 
 
@@ -103,7 +103,7 @@ class FakeComputer:
         return self.status()
 
     def atx(self, action: str) -> dict:
-        raise KvmPlaneError("ATX reports enabled=false on fake backend")
+        raise AtxDisabledError("ATX reports enabled=false on fake backend")
 
     def close(self) -> None:
         self.key_release()
