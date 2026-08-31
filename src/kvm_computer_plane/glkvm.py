@@ -60,7 +60,7 @@ class GlkvmComputer:
             "msd_connected": (msd.get("drive") or {}).get("connected"),
         }
 
-    def screenshot(self, *, preview: bool = True) -> Screenshot:
+    def screenshot(self, *, preview: bool = False) -> Screenshot:
         data = self._snapshot_bytes(preview=preview)
         dims = jpeg_dimensions(data)
         if dims is None:
@@ -101,6 +101,12 @@ class GlkvmComputer:
             "/api/hid/events/send_mouse_move",
             params={"to_x": abs_x, "to_y": abs_y},
         )
+
+    def move_norm(self, x: float, y: float) -> None:
+        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            raise KvmPlaneError("move_norm coordinates must be within 0.0-1.0")
+        width, height = self._screen_size(self.status())
+        self.move(round(x * (width - 1)), round(y * (height - 1)))
 
     def scroll(self, x: int, y: int, scroll_x: int = 0, scroll_y: int = 0) -> None:
         self.move(x, y)

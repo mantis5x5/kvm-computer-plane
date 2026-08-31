@@ -74,6 +74,12 @@ class PlaneSession:
         self.audit.write("move", target=self.target.id, x=x, y=y)
         return {"ok": True, "x": x, "y": y}
 
+    def move_norm(self, x: float, y: float) -> dict:
+        self._require_input("move_norm")
+        self.computer.move_norm(x, y)
+        self.audit.write("move_norm", target=self.target.id, x=x, y=y)
+        return {"ok": True, "x": x, "y": y}
+
     def scroll(self, x: int, y: int, scroll_x: int = 0, scroll_y: int = 0) -> Screenshot:
         self._require_input("scroll")
         self.computer.scroll(x, y, scroll_x, scroll_y)
@@ -87,11 +93,11 @@ class PlaneSession:
         time.sleep(0.2)
         return self.screenshot()
 
-    def keypress(self, keys: list[str]) -> Screenshot:
+    def keypress(self, keys: list[str], settle: float = 0.25) -> Screenshot:
         self._require_input("keypress")
         self.computer.keypress(keys)
         self.audit.write("keypress", target=self.target.id, keys=keys)
-        time.sleep(0.25)
+        time.sleep(settle)
         return self.screenshot()
 
     def key_hold(self, keys: list[str], hold_ms: int | None = None) -> dict:

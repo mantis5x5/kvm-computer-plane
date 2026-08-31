@@ -47,6 +47,30 @@ def test_read_only_blocks_input(tmp_path: Path) -> None:
         assert "READ_ONLY" in str(exc) or "blocked" in str(exc)
 
 
+def test_move_norm(tmp_path: Path) -> None:
+    session = _session(tmp_path)
+    result = session.move_norm(0.5, 0.25)
+    assert result == {"ok": True, "x": 0.5, "y": 0.25}
+    fake = session.computer
+    assert ("move_norm", 0.5, 0.25) in fake.events
+
+
+def test_move_norm_rejects_out_of_range(tmp_path: Path) -> None:
+    session = _session(tmp_path)
+    try:
+        session.move_norm(2.0, 0.5)
+        raise AssertionError("expected KvmPlaneError")
+    except Exception as exc:
+        assert "0.0-1.0" in str(exc)
+
+
+def test_screenshot_defaults_full_res(tmp_path: Path) -> None:
+    session = _session(tmp_path)
+    session.screenshot()
+    fake = session.computer
+    assert ("screenshot", False, fake.events[-1][2]) == fake.events[-1]
+
+
 def test_key_hold_and_release(tmp_path: Path) -> None:
     session = _session(tmp_path)
     session.key_hold(["MetaLeft", "KeyR"], hold_ms=10)
